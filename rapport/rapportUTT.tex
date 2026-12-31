@@ -39,10 +39,13 @@
 \definecolor{uttAccentOrange}{RGB}{214,88,36}
 \definecolor{uttAccentTeal}{RGB}{0,112,120}
 
-% Ajustement léger de l'espacement des titres pour calibrer le rapport (10--15 pages)
-\titlespacing{\chapter}{0em}{-0.6em}{0.8em}
-\titlespacing{\section}{0em}{0.8em}{0.35em}
-\titlespacing{\subsection}{0em}{0.55em}{0.25em}
+% Ajustement léger des espacements pour éviter les pages quasi-vides (cible 10--15 pages)
+\titlespacing{\chapter}{0em}{-0.9em}{0.6em}
+\titlespacing{\section}{0em}{0.65em}{0.25em}
+\titlespacing{\subsection}{0em}{0.45em}{0.2em}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Métadonnées ScribUTT (Mode Rapport de Projet)
@@ -70,7 +73,7 @@
 
 \date{12 janvier 2027}
 
-\author{Tom \textsc{Devillers}, Eugène \textsc{Lacouture}, André \textsc{Tudosie}}
+\author{Tom Devillers, Eugène Lacouture, André Tudosie}
 
 \hypersetup{
     pdfauthor = {Tom Devillers, Eugene Lacouture, Andre Tudosie},
@@ -103,6 +106,7 @@
 
     % 4. Corps du rapport (numérotation arabe à partir de l'Introduction)
     \pagenumbering{arabic}
+    \showpagenumtrue
 
     \import{latex-files/}{introduction.tex}
     \clearpage
@@ -114,7 +118,6 @@
 
     \clearpage
     \import{latex-files/}{conclusion.tex}
-    \label{LastPage}
 
     \clearpage
 
@@ -125,8 +128,9 @@
         \raggedright
         \sloppy
         \renewcommand*{\bibfont}{\footnotesize}
-        \setlength{\bibitemsep}{0.2em}
+        \setlength{\bibitemsep}{0.18em}
         \printbibliography[title={Bibliographie},heading=bibintoc]
+        \label{LastPage}
     }
 
 \end{document}

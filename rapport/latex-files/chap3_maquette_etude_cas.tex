@@ -11,7 +11,7 @@ Le routage dynamique inter-sites est assuré par \textbf{OSPF Area~0} (avec inte
     \scriptsize
     \renewcommand{\arraystretch}{1.12}
     \setlength{\tabcolsep}{3.5pt}
-    \begin{tabularx}{\textwidth}{L{2.25cm} C{0.75cm} L{2.45cm} L{2.05cm} C{1.3cm} C{1.05cm} Y}
+    \begin{tabularx}{\textwidth}{L{2.5cm} C{0.7cm} L{2.35cm} L{2.0cm} C{1.3cm} C{1.05cm} Y}
         \toprule
         \rowcolor{uttRowLight}
         \textbf{Classe QoS} & \textbf{VLAN} & \textbf{Hôte de test PT} & \textbf{IPv4} & \textbf{DSCP (déc.)} & \textbf{ToS (hex)} & \textbf{Cible de validation} \\
@@ -32,7 +32,7 @@ Le routage dynamique inter-sites est assuré par \textbf{OSPF Area~0} (avec inte
 
 Chaque routeur CE exécute la syntaxe \textbf{MQC} (\textit{Modular QoS CLI}) : une politique d'entrée (\texttt{PM-MARK-INGRESS}) classe les paquets par ACL de sous-réseau et applique le marquage DSCP sur chaque sous-interface 802.1Q, tandis qu'une politique de sortie (\texttt{PM-WAN-EGRESS}) applique l'ordonnancement LLQ/CBWFQ sur le lien WAN. Comme Packet Tracer ne simule pas l'ensemble des mécanismes IOS-XE avancés (HQoS, WRED, policing strict et MPLS~EXP), la maquette est complétée par une configuration de production (\texttt{configs/qos\_production\_ios\_reference.txt}) dont un extrait clé est donné ci-dessous :
 
-\begin{lstlisting}[style=ciscoios, caption={Extrait MQC de production Cisco IOS-XE sur \texttt{CE-COMTE-HENRI} (HQoS 200~Mb/s, LLQ 2~niveaux, WRED et policing \texttt{CS1}).}, label={lst:iosxe_ce}]
+\begin{lstlisting}[style=ciscoios, float=htbp, caption={Extrait MQC de production Cisco IOS-XE sur \texttt{CE-COMTE-HENRI} (HQoS 200~Mb/s, LLQ 2~niveaux, WRED et policing \texttt{CS1}).}, label={lst:iosxe_ce}]
 policy-map PM-WAN-200M-CHILD
  class CM-VITAL
   priority level 1 percent 10       ! Vital (CS5) : 20 Mb/s stricts niveau 1

@@ -25,8 +25,12 @@
 \singlespacing
 % \onehalfspacing % interligne 1.5cm
 \usepackage{indentfirst} % pour indenter en début de paragraphe suivant un début de section
-\setlength{\parindent}{0.8cm}
-\setlength{\parskip}{0.55em} % espacement modéré entre les paragraphes
+\setlength{\parindent}{0.7cm}
+\setlength{\parskip}{0.4em} % espacement modéré entre les paragraphes
+\hyphenpenalty=5000
+\exhyphenpenalty=5000
+\tolerance=1500
+\emergencystretch=1.5em
 
 
 \usepackage{datetime2} % datetime2 replaces the datetime package
@@ -121,6 +125,7 @@
 \usepackage{subfiles}
 \usepackage{textcomp}
 \usepackage{lmodern} % Pour avoir de bonnes polices en pdf
+\renewcommand{\familydefault}{\sfdefault} % Police sans-sérif pour tout le document
 \usepackage{graphicx, animate} % Indispensable pour les figures
 \usepackage{wrapfig}
 \usepackage{amsmath} % Environnement pour les maths, permet du mettre du texte dans les équations
@@ -517,6 +522,10 @@ boxsep=4pt, left=0pt,right=0pt,top=0pt,bottom=0pt,colframe=white,colback=lightgr
 % avec \chapter*{}, voir : https://stackoverflow.com/q/3684019
 \newcommand{\markleft}[1]{\markboth{\MakeUppercase{#1}}{}}
 
+% Interrupteur pour n'afficher "page / total" que sur les pages numérotées
+\newif\ifshowpagenum
+\showpagenumfalse
+
 %%% Définition des entêtes et pieds de page
 \fancypagestyle{UTT}{
   \renewcommand{\headrulewidth}{0.5pt} %Épaisseur de la ligne d'en-tête
@@ -528,42 +537,24 @@ boxsep=4pt, left=0pt,right=0pt,top=0pt,bottom=0pt,colframe=white,colback=lightgr
 
   \fancyhf{} % Clear header/footer
 
-  %Contenu de l'en-tête :
-  \fancyhead[L]{
-    \textsc{
-      \minipage[b]{.8\linewidth}
-        \footnotesize
-        \leftmark % Contient le nom du haut niveau (chapitre)
-        % \rightmark % Contient le nom du bas niveau (section)
-      \endminipage
-      }
-  } %Section actuelle à gauche de l'en-tête
-
-  % \fancyhead[C]{
-  %   \vspace{5cm}
-  %   \includegraphics[width=3cm]{ressources-graphiques/logos/UTT.eps}
-  %   \vspace{0.7cm}
-  % } %Sigle de l'UTT au centre de l'en-tête
-
-  \fancyhead[R]{ %en-tête droite
-    \small
-    \thedate
+  %Contenu de l'en-tête : code UE à gauche, date à droite
+  \fancyhead[L]{%
+    \small\textbf{\textcolor{bleuRoiUTT}{\theUE}}%
   }
 
-  %Contenu du pied de page :
-  \fancyfoot[C]{
-    %\large
-    \textbf{\thepage}
-  } %Numéro de page au centre
+  \fancyhead[R]{%
+    \small\thedate%
+  }
 
-  \fancyfoot[L]{
-    \footnotesize
-    \textbf{\textcolor{bleuRoiUTT}{\theauthor}}
-  } %auteur(s) à gauche
+  %Contenu du pied de page : auteurs à gauche, page / total à droite
+  \fancyfoot[L]{%
+    \footnotesize\textbf{\textcolor{bleuRoiUTT}{\theauthor}}%
+  }
 
-  \fancyfoot[R]{
-    \small
-    \textcolor{bleuRoiUTT}{\theUE}
+  \fancyfoot[R]{%
+    \ifshowpagenum
+      \small\textbf{\textcolor{bleuRoiUTT}{\thepage\,/\,\pageref*{LastPage}}}%
+    \fi
   }
 }
 

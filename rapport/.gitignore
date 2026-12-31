@@ -1,0 +1,69 @@
+# ==============================================================================
+# .gitignore — Fichiers temporaires et artefacts de compilation LaTeX (ScribUTT)
+# ==============================================================================
+
+# Fichiers auxiliaires LaTeX / TeX
+*.aux
+*.lof
+*.log
+*.lot
+*.fls
+*.out
+*.toc
+*.fmt
+*.fot
+*.cb
+*.cb2
+.*.lb
+*.dvi
+*.xdv
+*.ps
+*.nav
+*.snm
+*.vrb
+
+# Bibliographie (BibTeX / BibLaTeX / Biber)
+*.bbl
+*.bcf
+*.blg
+*-blx.aux
+*-blx.bib
+*.run.xml
+
+# Index, glossaires et acronymes (makeindex / xindy / glossaries)
+*.acn
+*.acr
+*.alg
+*.glg
+*.glo
+*.gls
+*.glsdefs
+*.idx
+*.ilg
+*.ind
+*.ist
+*.ltx
+*.xdy
+
+# latexmk & SyncTeX
+*.fdb_latexmk
+*.synctex
+*.synctex.gz
+*.synctex(busy)
+*.pdfsync
+
+# Listings / minted / pythontex / tikz external
+_minted*/
+*.pyg
+*.lol
+*.tdo
+
+# ScribUTT / Makefile & outils d'édition
+build/
+__latexindent_temp.*
+*.bak
+*.sav
+*.tmp
+
+# PDF compilé (décommentez la ligne ci-dessous pour ne pas versionner le PDF final)
+# rapportUTT.pdf

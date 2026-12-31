@@ -1,0 +1,120 @@
+! ==============================================================================
+! CONFIGURATION CISCO IOS-XE DE PRODUCTION (RÉFÉRENCE RAPPORT & JALON 3)
+! Centre Hospitalier de Troyes — Modèle DiffServ 8 classes (RFC 4594) + MPLS
+! ==============================================================================
+! Note : Packet Tracer 9.2.0 exécute la classification ACL, le marquage DSCP
+! (`set ip dscp`), OSPF et les policy-maps de base, mais ne simule pas WRED
+! (`random-detect dscp-based`), le policing/shaping réel ni le mapping MPLS EXP.
+! Ce fichier complète la maquette Packet Tracer pour le rapport final.
+! ==============================================================================
+
+! ------------------------------------------------------------------------------
+! 1. ROUTEUR DE SORTIE WAN (CE-COMTE-HENRI — lien opérateur 200 Mb/s)
+! ------------------------------------------------------------------------------
+class-map match-any CM-VITAL
+ match dscp cs5
+!
+class-map match-any CM-VOIX
+ match dscp ef
+!
+class-map match-any CM-VIDEO
+ match dscp af41
+!
+class-map match-any CM-TRANSAC
+ match dscp af31
+!
+class-map match-any CM-VOLUMINEUX
+ match dscp af21
+!
+class-map match-any CM-CTRL
+ match dscp cs6
+!
+class-map match-any CM-SCAVENGER
+ match dscp cs1
+!
+
+! Politique enfant (ordonnancement LLQ + CBWFQ + WRED + bridage CS1)
+! Total LLQ = 10% + 10% = 20% <= 33% (recommandation Cisco Enterprise QoS SRND)
+policy-map PM-WAN-200M-CHILD
+ class CM-VITAL
+  ! Priorité stricte niveau 1 (scopes, pompes, anesthésie, appel malade) : 20 Mb/s
+  priority level 1 percent 10
+ class CM-VOIX
+  ! Priorité stricte niveau 2 (ToIP / DECT IP + CAC) : 20 Mb/s
+  priority level 2 percent 10
+ class CM-VIDEO
+  ! Vidéo interactive (télé-expertise, Teams) : 40 Mb/s garantis
+  bandwidth percent 20
+ class CM-TRANSAC
+  ! Transactionnel (DPI, VDI, GTB, RTLS) : 50 Mb/s garantis + WRED
+  bandwidth percent 25
+  random-detect dscp-based
+  random-detect dscp 26 40 80 10
+ class CM-VOLUMINEUX
+  ! Volumineux (PACS/DICOM, vidéosurveillance) : 30 Mb/s garantis + WRED
+  bandwidth percent 15
+  random-detect dscp-based
+  random-detect dscp 18 30 60 10
+ class CM-CTRL
+  ! Contrôle réseau (OSPF, échanges opérateur) : 6 Mb/s garantis
+  bandwidth percent 3
+ class CM-SCAVENGER
+  ! Moindre effort (Wi-Fi invités, sauvegardes) : 5% max (10 Mb/s), bridage strict + WRED agressif
+  bandwidth percent 5
+  police cir percent 5 conform-action transmit exceed-action drop
+  random-detect dscp-based
+  random-detect dscp 8 10 25 5
+ class class-default
+  ! Standard (DF / 0 : mail, intranet, bureautique) : 24 Mb/s garantis + WRED
+  bandwidth percent 12
+  random-detect dscp-based
+  random-detect dscp 0 20 50 10
+!
+
+! Politique parent (shaping au débit contractuel WAN 200 Mb/s — Hierarchical QoS)
+policy-map PM-WAN-200M-PARENT
+ class class-default
+  shape average 200000000
+  service-policy PM-WAN-200M-CHILD
+!
+
+interface GigabitEthernet0/0
+ description WAN_MPLS_200Mbps_vers_PE_Operateur
+ bandwidth 200000
+ service-policy output PM-WAN-200M-PARENT
+!
+
+! ------------------------------------------------------------------------------
+! 2. ACCÈS INTERNET (CE-SIMONE-VEIL — lien Internet 1 Gb/s, bridage invités)
+! ------------------------------------------------------------------------------
+! Bridage Wi-Fi invités : 300 Mb/s agrégé max sur le lien 1 Gb/s
+! (et 3 Mb/s par appareil configuré sur le contrôleur Wi-Fi / WLC)
+policy-map PM-INTERNET-1G
+ class CM-SCAVENGER
+  police cir 300000000 bc 9375000 conform-action transmit exceed-action drop
+ class class-default
+  bandwidth remaining percent 70
+!
+
+! ------------------------------------------------------------------------------
+! 3. ROUTEUR PE OPÉRATEUR MPLS (Mapping DiffServ DSCP -> MPLS EXP sur 3 bits)
+! ------------------------------------------------------------------------------
+! Les 8 classes du CH de Troyes correspondent exactement aux 8 valeurs MPLS EXP (0..7)
+policy-map PM-PE-DSCP-TO-EXP
+ class CM-CTRL
+  set mpls experimental imposition 7
+ class CM-VOIX
+  set mpls experimental imposition 5
+ class CM-VITAL
+  set mpls experimental imposition 6
+ class CM-VIDEO
+  set mpls experimental imposition 4
+ class CM-TRANSAC
+  set mpls experimental imposition 3
+ class CM-VOLUMINEUX
+  set mpls experimental imposition 2
+ class CM-SCAVENGER
+  set mpls experimental imposition 1
+ class class-default
+  set mpls experimental imposition 0
+!

@@ -1,0 +1,112 @@
+\chapter{Choix techniques et modèle QoS retenu}
+
+\section{Comparaison des architectures QoS et choix DiffServ + MPLS}
+
+Trois paradigmes principaux existent pour gérer la qualité de service dans les réseaux IP : le modèle historique \textit{Best Effort}, l'architecture \textbf{IntServ} (Integrated Services) basée sur le protocole de réservation par flux \textbf{RSVP}~\cite{rfc2205}, et l'architecture \textbf{DiffServ} (Differentiated Services) définie par les RFC~2474 et~2475~\cite{rfc2474,rfc2475}. Le tableau~\ref{tab:comp_qos} synthétise leur adéquation aux contraintes d'un centre hospitalier de 2\,501~agents et plusieurs milliers de flux simultanés.
+
+\begin{table}[htbp]
+    \centering
+    \footnotesize
+    \renewcommand{\arraystretch}{1.12}
+    \begin{tabularx}{\textwidth}{L{2.8cm} Y Y Y}
+        \toprule
+        \rowcolor{uttRowLight}
+        \textbf{Critère} & \textbf{Best Effort} & \textbf{IntServ / RSVP~\cite{rfc2205}} & \textbf{DiffServ~\cite{rfc2475} + MPLS~\cite{rfc3270}} \\
+        \midrule
+        Granularité & Aucune (FIFO global) & Par micro-flux individuel & Par agrégat de classe (8 classes) \\
+        Garanties SLA & Aucune en congestion & Strictes (réservation bout en bout) & Déterministes pour LLQ, statistiques pour CBWFQ \\
+        Passage à l'échelle & Total & Faible (états RSVP sur chaque routeur) & Élevé (classification en bordure uniquement) \\
+        Complexité / Coût & Nulle & Très élevée (support applicatif requis) & Modérée, natif Cisco IOS-XE / MPLS \\
+        Adéquation CHU & \textcolor{uttAccentOrange}{\textbf{Inacceptable}} & \textcolor{uttAccentOrange}{\textbf{Non scalable}} & \textcolor{uttAccentTeal}{\textbf{Retenu}} \\
+        \bottomrule
+    \end{tabularx}
+    \caption{Comparaison des modèles QoS pour l'infrastructure multi-sites du CH de Troyes.}
+    \label{tab:comp_qos}
+\end{table}
+
+Le modèle \textit{Best Effort} est immédiatement écarté car une file FIFO unique détruit les SLA biomédicaux et vocaux dès le premier épisode de congestion. \textbf{IntServ/RSVP} offre théoriquement une réservation stricte par flux, mais impose le maintien dynamique d'états sur chaque routeur intermédiaire pour des milliers de sessions simultanées (scopes, appels, VDI) et suppose que tous les dispositifs biomédicaux supportent RSVP — ce qui n'est pas le cas en milieu hospitalier.
+
+Nous retenons donc \textbf{DiffServ de bout en bout, couplé au transport MPLS sur le WAN opérateur}~\cite{rfc2475,rfc3270,rfc4124}. La classification complexe est repoussée une seule fois à la périphérie du réseau (frontière de confiance), tandis que les commutateurs de cœur et les routeurs de bordure traitent les paquets uniquement selon leur code \textbf{DSCP} (\textit{Differentiated Services Code Point}, 6~bits de l'en-tête IP~\cite{rfc2474}) via des comportements par saut standardisés (\textit{Per-Hop Behaviors} : \textbf{EF}~\cite{rfc3246} et \textbf{AF}~\cite{rfc2597}). Sur le backbone opérateur, la RFC~3270~\cite{rfc3270} assure la correspondance entre le champ DSCP et les 3~bits du champ \textbf{MPLS EXP} (aussi appelé \textit{Traffic Class}), préservant la hiérarchie hospitalière d'un site à l'autre.
+
+\section{Modèle à 8 classes de service inspiré de la RFC 4594}
+
+En nous inspirant directement des lignes directrices de la \textbf{RFC~4594}~\cite{rfc4594}, nous structurons l'ensemble des trafics du CH de Troyes en exactement \textbf{8~classes de service} (tableau~\ref{tab:classes_qos}). Ce nombre présente un avantage architectural décisif : il correspond bijectivement aux \textbf{8~valeurs du champ MPLS EXP (0 à 7)} et aux 8~niveaux de priorité de couche~2 (\textbf{IEEE 802.1p / CoS}), évitant toute fusion ambiguë de classes critiques lors de la traversée du WAN opérateur.
+
+\begin{table}[htbp]
+    \centering
+    \scriptsize
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabularx}{\textwidth}{C{0.45cm} L{2.25cm} C{1.25cm} C{0.85cm} Y L{2.65cm} R{0.9cm}}
+        \toprule
+        \rowcolor{uttRowLight}
+        \textbf{N°} & \textbf{Classe} & \textbf{DSCP (déc.)} & \textbf{MPLS EXP} & \textbf{Flux associés} & \textbf{Mécanisme CE} & \textbf{Part WAN} \\
+        \midrule
+        1 & \textbf{Vital} & \texttt{CS5} (40) & 6 & Scopes, pompes, SpO\textsubscript{2}, anesthésie, télémétrie, appel malade & LLQ Niv.~1 (strict) & \textbf{10\,\%} \\
+        2 & \textbf{Voix} & \texttt{EF} (46) & 5 & ToIP, téléphonie DECT IP (G.711) & LLQ Niv.~2 + CAC & \textbf{10\,\%} \\
+        3 & \textbf{Vidéo interact.} & \texttt{AF41} (34) & 4 & Télé-expertise clinique, visio Teams & CBWFQ & \textbf{20\,\%} \\
+        4 & \textbf{Transactionnel} & \texttt{AF31} (26) & 3 & DPI, VDI Citrix, planif. chir., GTB, RTLS & CBWFQ + WRED & \textbf{25\,\%} \\
+        5 & \textbf{Volumineux} & \texttt{AF21} (18) & 2 & PACS / DICOM, vidéosurveillance & CBWFQ + WRED & \textbf{15\,\%} \\
+        6 & \textbf{Standard} & \texttt{DF} (0) & 0 & Messagerie, intranet, bureautique & CBWFQ + WRED & \textbf{12\,\%} \\
+        7 & \textbf{Moindre effort} & \texttt{CS1} (8) & 1 & Wi-Fi invités, sauvegardes PRA, MAJ & Bridé (Police) + WRED & \textbf{5\,\%} \\
+        8 & \textbf{Contrôle réseau} & \texttt{CS6} (48) & 7 & Routage OSPF, échanges PE/CE, SNMP & CBWFQ & \textbf{3\,\%} \\
+        \midrule
+        \multicolumn{6}{l}{\textbf{Total bande passante garantie sur lien WAN (dont LLQ strict = 20\,\% $\le$ 33\,\% Cisco SRND~\cite{cisco_srnd})}} & \textbf{100\,\%} \\
+        \bottomrule
+    \end{tabularx}
+    \caption{Matrice complète des 8 classes de service DiffServ/MPLS du CH de Troyes~\cite{rfc2474,rfc2597,rfc3246,rfc4594,rfc3270}.}
+    \label{tab:classes_qos}
+\end{table}
+
+Deux arbitrages techniques majeurs méritent d'être soulignés :
+\begin{itemize}
+    \item \textbf{Priorité absolue du biomédical sur la voix} : dans une entreprise classique, la voix (\texttt{EF}) occupe le plus haut rang applicatif. Dans un hôpital, la perte d'une alarme de monitorage est plus critique qu'une micro-coupure vocale ; nous attribuons donc à la classe \textit{Vital} (\texttt{CS5}) le \textbf{niveau~1 de la file LLQ} (et \texttt{EXP~6}), devant la \textit{Voix} (\texttt{EF}, LLQ niveau~2, \texttt{EXP~5}), le contrôle réseau (\texttt{CS6}) conservant \texttt{EXP~7} pour garantir la stabilité du routage.
+    \item \textbf{Plafond LLQ respectant le guide Cisco SRND} : la somme des deux files à priorité stricte atteint $10\,\% + 10\,\% = \mathbf{20\,\%}$, restant nettement sous le plafond de \textbf{33\,\%} recommandé par Cisco~\cite{cisco_srnd} afin d'éviter toute famine (\textit{starvation}) des classes transactionnelles et de contrôle en cas de trafic temps réel soutenu.
+\end{itemize}
+
+\section{Chaîne QoS de bout en bout et ingénierie des files}
+
+La politique QoS ne produit ses effets que si elle est appliquée de façon cohérente sur les quatre étages traversés par un paquet (figure~\ref{fig:chaine_qos}) :
+
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[
+        node distance=0.45cm,
+        stage/.style={rectangle, draw=bleuRoiUTT, thick, rounded corners=3pt, fill=uttBoxBg, text width=3.1cm, minimum height=2.1cm, align=left, font=\scriptsize, inner sep=4pt},
+        arr/.style={-{Stealth[length=2.2mm]}, very thick, bleuCielUTT}
+    ]
+        \node[stage] (s1) {\textbf{\color{bleuRoiUTT}1. Accès (Trust)}\\
+            Frontière de confiance au port / WLC.\\
+            Classification par VLAN / ACL et marquage DSCP initial.\\
+            Postes non fiables remis à \texttt{DF}/\texttt{CS1}.};
+        \node[stage, right=of s1] (s2) {\textbf{\color{bleuRoiUTT}2. Campus \& Wi-Fi}\\
+            Préservation DSCP sur le cœur 2$\times$10~Gb/s.\\
+            Files par classe sur uplinks.\\
+            \textbf{WMM (802.11e)} : \texttt{AC\_VO} (Vital/Voix), \texttt{AC\_VI} (Vidéo), \texttt{AC\_BK} (Invités).};
+        \node[stage, right=of s2, fill=bleuRoiUTT!8] (s3) {\textbf{\color{bleuRoiUTT}3. Routeur CE (WAN)}\\
+            \textbf{HQoS} : Shaping au CIR (200~Mb/s ou 1~Gb/s).\\
+            LLQ 2 niv. (20\,\%) + CBWFQ + \textbf{WRED}.\\
+            Policing strict \texttt{CS1}.};
+        \node[stage, right=of s3, draw=uttAccentTeal, fill=uttAccentTeal!8] (s4) {\textbf{\color{uttAccentTeal}4. PE Opérateur MPLS}\\
+            Imposition \texttt{DSCP} $\rightarrow$ \texttt{MPLS EXP} (0--7).\\
+            Respect SLA contrat opérateur (RFC~3270).\\
+            Restitution vers site distant.};
+
+        \draw[arr] (s1) -- (s2);
+        \draw[arr] (s2) -- (s3);
+        \draw[arr] (s3) -- (s4);
+    \end{tikzpicture}
+    \caption{Chaîne de traitement QoS de bout en bout entre le réseau hospitalier et le VPN MPLS opérateur.}
+    \label{fig:chaine_qos}
+\end{figure}
+
+\begin{enumerate}
+    \item \textbf{Frontière de confiance à l'accès} : aucun terminal utilisateur (et particulièrement aucun appareil du Wi-Fi invités) n'est autorisé à imposer son propre champ DSCP. Le marquage est réalisé exclusivement par les commutateurs d'accès, les contrôleurs Wi-Fi ou les sous-interfaces VLAN des routeurs CE, empêchant toute usurpation de priorité (\textit{DSCP spoofing}).
+    \item \textbf{Hierarchical QoS (HQoS) sur les routeurs CE} : sur une liaison Ethernet opérateur de 1~Gb/s limitée contractuellement à 200~Mb/s (Comte Henri et Nazareth), un ordonnancement simple ne s'activerait jamais car l'interface physique ne congestionne pas. Nous appliquons donc une politique hiérarchique : une \textbf{politique parente} réalise le lissage (\textit{shaping}) à 200~Mb/s, créant le point de congestion contrôlé sur lequel s'exécute la \textbf{politique enfant} (LLQ + CBWFQ + WRED).
+    \item \textbf{Régulation WRED et bridage du trafic moindre effort (\texttt{CS1})} : pour éviter le phénomène de synchronisation globale TCP propre au \textit{Tail Drop}, le mécanisme \textbf{WRED} (\textit{Weighted Random Early Detection}) est activé sur les classes élastiques avec des seuils différenciés (min / max / dénominateur de probabilité de rejet MPD) :
+    \begin{itemize}
+        \item \textit{Transactionnel} (\texttt{AF31}, DSCP 26) : seuils prudents \texttt{40 / 80 / 10} pour préserver la fluidité VDI/DPI ;
+        \item \textit{Volumineux} (\texttt{AF21}, DSCP 18) : seuils intermédiaires \texttt{30 / 60 / 10} ;
+        \item \textit{Standard} (\texttt{DF}, DSCP 0) : seuils modérés \texttt{20 / 50 / 10} ;
+        \item \textit{Moindre effort} (\texttt{CS1}, DSCP 8) : seuils agressifs \texttt{10 / 25 / 5} couplés à un \textbf{policing strict à 5\,\%} sur le WAN (10~Mb/s sur un lien 200~Mb/s). Sur le lien \textbf{Internet 1~Gb/s} de Simone Veil, le trafic invités est bridé à \textbf{300~Mb/s agrégés} sur le routeur de bordure (avec un quota individuel de \textbf{3~Mb/s par appareil} sur le contrôleur Wi-Fi, suffisant pour de la vidéo 720p~\cite{netflix_bw}), garantissant en permanence au moins 700~Mb/s au personnel hospitalier.
+    \end{itemize}
+\end{enumerate}

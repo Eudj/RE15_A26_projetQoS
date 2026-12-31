@@ -1,0 +1,151 @@
+\chapter{Mise en œuvre, maquette Packet Tracer et étude de cas}
+
+\section{Architecture de la maquette Cisco Packet Tracer 9.2.0}
+
+Afin de valider concrètement la segmentation par profil, le routage inter-sites et le marquage DiffServ, nous avons développé une maquette complète sous \textbf{Cisco Packet Tracer~9.2.0} (\texttt{projet QoS.pkt}), générée de manière reproductible par script Python (\texttt{build\_pkt.py}). Elle rassemble \textbf{34~équipements} (7~routeurs Cisco~2911, 5~commutateurs Cisco~2960-24TT, 6~serveurs et 16~postes représentatifs) reliés par \textbf{33~liens} reproduisant les quatre sites du CH de Troyes ainsi que le backbone MPLS opérateur (\texttt{PE-MPLS-1} $\leftrightarrow$ \texttt{PE-MPLS-2}).
+
+Le routage dynamique inter-sites est assuré par \textbf{OSPF Area~0} (avec interfaces LAN déclarées passives) et les flux sont cloisonnés en \textbf{7~VLANs d'accès} plus un \textbf{VLAN~100 Datacenter} à Simone Veil. Le plan d'adressage suit une convention systématique \texttt{10.<site>.<VLAN>.0/24} (site~10 : Simone Veil, 20 : Comte Henri, 30 : Nazareth, 40 : PRA), complétée par des interconnexions WAN \texttt{/30} dans \texttt{172.16.0.0/16} et un serveur Internet simulé \texttt{203.0.113.10}. Le tableau~\ref{tab:dscp_tos_pt} récapitule la correspondance exacte entre VLAN, DSCP et octet \texttt{ToS} (\texttt{DSCP << 2}) observable dans l'inspecteur de paquets Packet Tracer.
+
+\begin{table}[htbp]
+    \centering
+    \scriptsize
+    \renewcommand{\arraystretch}{1.12}
+    \setlength{\tabcolsep}{3.5pt}
+    \begin{tabularx}{\textwidth}{L{2.25cm} C{0.75cm} L{2.45cm} L{2.05cm} C{1.3cm} C{1.05cm} Y}
+        \toprule
+        \rowcolor{uttRowLight}
+        \textbf{Classe QoS} & \textbf{VLAN} & \textbf{Hôte de test PT} & \textbf{IPv4} & \textbf{DSCP (déc.)} & \textbf{ToS (hex)} & \textbf{Cible de validation} \\
+        \midrule
+        1 $\cdot$ Vital & 10 & \texttt{APPEL-CH-CS5} & \texttt{10.20.10.10} & \texttt{CS5} (40) & \texttt{0xA0} & \texttt{SRV-TELEMETRIE} (\texttt{.100.10}) \\
+        2 $\cdot$ Voix & 20 & \texttt{VOIP-CH-EF} & \texttt{10.20.20.10} & \texttt{EF} (46) & \texttt{0xB8} & \texttt{SRV-TOIP-CME} (\texttt{.100.20}) \\
+        3 $\cdot$ Vidéo & 30 & \texttt{VISIO-SV-AF41} & \texttt{10.10.30.10} & \texttt{AF41} (34) & \texttt{0x88} & \texttt{SRV-INTERNET} / visio \\
+        4 $\cdot$ Transactionnel & 40 & \texttt{VDI-CH-AF31} & \texttt{10.20.40.10} & \texttt{AF31} (26) & \texttt{0x68} & \texttt{SRV-DPI-VDI} (\texttt{.100.40}) \\
+        5 $\cdot$ Volumineux & 50 & \texttt{PACS-SV-AF21} & \texttt{10.10.50.10} & \texttt{AF21} (18) & \texttt{0x48} & \texttt{SRV-PACS} (\texttt{.100.50}) \\
+        6 $\cdot$ Standard & 60 & \texttt{ADMIN-CH-DF} & \texttt{10.20.60.10} & \texttt{DF} (0) & \texttt{0x00} & \texttt{SRV-INTERNET} (\texttt{203.0.113.10}) \\
+        7 $\cdot$ Moindre effort & 70 & \texttt{INVITE-CH-CS1} & \texttt{10.20.70.10} & \texttt{CS1} (8) & \texttt{0x20} & \texttt{SRV-INTERNET} / PRA \\
+        8 $\cdot$ Contrôle & --- & Paquets OSPF CE/PE & \texttt{172.16.x.x/30} & \texttt{CS6} (48) & \texttt{0xC0} & Adjacences OSPF Area~0 \\
+        \bottomrule
+    \end{tabularx}
+    \caption{Plan d'adressage de démonstration et table de correspondance VLAN / DSCP / ToS dans \texttt{projet QoS.pkt}.}
+    \label{tab:dscp_tos_pt}
+\end{table}
+
+Chaque routeur CE exécute la syntaxe \textbf{MQC} (\textit{Modular QoS CLI}) : une politique d'entrée (\texttt{PM-MARK-INGRESS}) classe les paquets par ACL de sous-réseau et applique le marquage DSCP sur chaque sous-interface 802.1Q, tandis qu'une politique de sortie (\texttt{PM-WAN-EGRESS}) applique l'ordonnancement LLQ/CBWFQ sur le lien WAN. Comme Packet Tracer ne simule pas l'ensemble des mécanismes IOS-XE avancés (HQoS, WRED, policing strict et MPLS~EXP), la maquette est complétée par une configuration de production (\texttt{configs/qos\_production\_ios\_reference.txt}) dont un extrait clé est donné ci-dessous :
+
+\begin{lstlisting}[style=ciscoios, caption={Extrait MQC de production Cisco IOS-XE sur \texttt{CE-COMTE-HENRI} (HQoS 200~Mb/s, LLQ 2~niveaux, WRED et policing \texttt{CS1}).}, label={lst:iosxe_ce}]
+policy-map PM-WAN-200M-CHILD
+ class CM-VITAL
+  priority level 1 percent 10       ! Vital (CS5) : 20 Mb/s stricts niveau 1
+ class CM-VOIX
+  priority level 2 percent 10       ! Voix (EF)   : 20 Mb/s stricts niveau 2
+ class CM-VIDEO
+  bandwidth percent 20              ! Video (AF41): 40 Mb/s garantis
+ class CM-TRANSAC
+  bandwidth percent 25              ! Transac (AF31): 50 Mb/s + WRED prudent
+  random-detect dscp-based
+  random-detect dscp 26 40 80 10
+ class CM-SCAVENGER
+  bandwidth percent 5               ! Invites/PRA (CS1): bride strict 10 Mb/s
+  police cir percent 5 conform-action transmit exceed-action drop
+  random-detect dscp-based
+  random-detect dscp 8 10 25 5
+policy-map PM-WAN-200M-PARENT
+ class class-default
+  shape average 200000000           ! Shaping au CIR contractuel WAN 200 Mb/s
+  service-policy PM-WAN-200M-CHILD
+\end{lstlisting}
+
+\section{Validation en mode Simulation et limites de Packet Tracer}
+
+La figure~\ref{fig:capture_pt} réserve l'emplacement de la capture d'écran de la topologie complète dans Cisco Packet Tracer~9.2.0. Le protocole de vérification en direct repose sur trois étapes reproductibles : (i) contrôle de la convergence OSPF via \texttt{show ip ospf neighbor} et \texttt{ping} inter-sites entre \texttt{APPEL-CH-CS5} et \texttt{SRV-TELEMETRIE} ; (ii) inspection en mode \textit{Simulation} d'un paquet ICMP traversant \texttt{CE-COMTE-HENRI}, montrant le passage de \texttt{Inbound DSCP 0x00} (poste non fiable) à \texttt{Outbound ToS 0xA0} (\texttt{CS5}) pour le flux vital, \texttt{0xB8} (\texttt{EF}) pour la voix et \texttt{0x20} (\texttt{CS1}) pour les invités ; (iii) contrôle des compteurs MQC par \texttt{show policy-map interface}.
+
+\begin{figure}[htbp]
+    \centering
+    % =========================================================================
+    % EMPLACEMENT FIGURE 1 : CAPTURE DE LA TOPOLOGIE CISCO PACKET TRACER
+    % Pour intégrer l'image finale, déposez le fichier dans :
+    %   rapport/assets/img/topologie_packet_tracer.png
+    % puis décommentez la ligne \includegraphics ci-dessous et supprimez le bloc tikzpicture.
+    % =========================================================================
+    % \includegraphics[width=0.95\textwidth]{assets/img/topologie_packet_tracer.png}
+    \begin{tikzpicture}
+        \node[draw=bleuRoiUTT, dashed, thick, rounded corners=4pt, fill=uttBoxBg,
+              minimum width=0.92\textwidth, minimum height=4.3cm, align=center, font=\small] {
+            \textbf{\color{bleuRoiUTT}[Emplacement réservé — Capture Cisco Packet Tracer 9.2.0]}\\[0.5em]
+            \footnotesize Topologie \texttt{projet QoS.pkt} (34 équipements, 33 liens, 4 sites + cœur MPLS)\\
+            avec vue d'inspection PDU (\texttt{Inbound DSCP 0x00} $\rightarrow$ \texttt{Outbound ToS 0xA0 / 0xB8 / 0x20}).\\[0.4em]
+            \scriptsize\color{grisUTT}\textit{Fichier attendu : \texttt{assets/img/topologie\_packet\_tracer.png}}
+        };
+    \end{tikzpicture}
+    \caption{Topologie multi-sites sous Cisco Packet Tracer~9.2.0 et validation du marquage DSCP à la frontière de confiance.}
+    \label{fig:capture_pt}
+\end{figure}
+
+Il convient toutefois d'assumer explicitement les \textbf{limites connues de Cisco Packet Tracer} : l'outil valide la connectivité, la segmentation VLAN, OSPF et la classification/marquage DSCP, mais ne permet ni de générer des flux continus de plusieurs centaines de Mb/s saturant un lien WAN, ni d'exécuter nativement WRED, le shaping HQoS ou le transport MPLS~EXP. C'est pourquoi l'évaluation quantitative sous congestion fait l'objet de l'étude de cas analytique et simulée ci-après.
+
+\section{Étude de cas en heure de pointe : saturation à 12h00 sur Comte Henri}
+
+Nous plaçons le routeur \texttt{CE-COMTE-HENRI} (lien WAN MPLS de \textbf{200~Mb/s}) dans un scénario réaliste de pic à \textbf{12h00} : la relève soignante sollicite fortement le DPI et les postes VDI Citrix (\texttt{AF31} : 85~Mb/s), les patients et visiteurs saturent le Wi-Fi en même temps qu'une mise à jour non planifiée démarre (\texttt{CS1} : 120~Mb/s), tandis que les flux vitaux (8~Mb/s), vocaux (5~Mb/s), vidéo (25~Mb/s), volumineux (45~Mb/s), standard (45~Mb/s) et OSPF (2~Mb/s) transitent simultanément. La demande totale atteint \textbf{335~Mb/s}, soit une surcharge de \textbf{167,5\,\%} du lien WAN.
+
+\paragraph{Décisions pas-à-pas du routeur CE sous DiffServ.}
+\begin{enumerate}
+    \item \textbf{Service immédiat des files LLQ (20\,\% max = 40~Mb/s)} : \texttt{CS5} (8~Mb/s) en niveau~1 puis \texttt{EF} (5~Mb/s) en niveau~2 sont servis intégralement avant tout autre paquet (délai de file $< 5$~ms, 0\,\% de perte).
+    \item \textbf{Classes sous leur budget garanti} : \texttt{CS6} (2~Mb/s $\le$ 6~Mb/s) et \texttt{AF41} (25~Mb/s $\le$ 40~Mb/s) reçoivent 100\,\% de leur débit demandé sans perte.
+    \item \textbf{Bridage strict du trafic moindre effort (\texttt{CS1})} : le policeur (\texttt{cir percent 5}) limite immédiatement la classe \texttt{CS1} à \textbf{10~Mb/s} (110~Mb/s rejetés en amont, soit 91,7\,\% écrêtés), empêchant les invités et la mise à jour d'envahir la file de sortie.
+    \item \textbf{Partage pondéré CBWFQ + WRED de la capacité résiduelle} : après les 50~Mb/s alloués aux cinq classes ci-dessus, il reste \textbf{150~Mb/s} à répartir proportionnellement aux poids CBWFQ des trois classes en excès (\texttt{AF31} : 25, \texttt{AF21} : 15, \texttt{DF} : 12, somme = 52) :
+    \begin{itemize}
+        \item \texttt{AF31} obtient $150 \times \frac{25}{52} = \mathbf{72,1\text{ Mb/s}}$ (supérieur aux 50~Mb/s garantis ; WRED régule TCP en douceur) ;
+        \item \texttt{AF21} obtient $150 \times \frac{15}{52} = \mathbf{43,3\text{ Mb/s}}$ (96\,\% de la demande satisfaite) ;
+        \item \texttt{DF} obtient $150 \times \frac{12}{52} = \mathbf{34,6\text{ Mb/s}}$ (ralentissement léger et acceptable en pointe).
+    \end{itemize}
+\end{enumerate}
+
+\begin{figure}[htbp]
+    \centering
+    % =========================================================================
+    % EMPLACEMENT FIGURE 2 : COURBES DE SIMULATION PYTHON (FIFO VS DIFFSERV)
+    % Pour intégrer le graphique final, déposez l'image dans :
+    %   rapport/assets/img/courbes_simulation_qos.png
+    % puis décommentez la ligne \includegraphics ci-dessous et supprimez le bloc tikzpicture.
+    % =========================================================================
+    % \includegraphics[width=0.95\textwidth]{assets/img/courbes_simulation_qos.png}
+    \begin{tikzpicture}
+        \node[draw=uttAccentTeal, dashed, thick, rounded corners=4pt, fill=uttBoxBg,
+              minimum width=0.92\textwidth, minimum height=4.2cm, align=center, font=\small] {
+            \textbf{\color{uttAccentTeal}[Emplacement réservé — Courbes de simulation Python (FIFO vs DiffServ)]}\\[0.5em]
+            \footnotesize Évolution comparative du délai, de la gigue et du taux de perte par classe de service\\
+            sur le lien WAN 200~Mb/s de Comte Henri sous montée en charge (50\,\% à 170\,\%).\\[0.4em]
+            \scriptsize\color{grisUTT}\textit{Fichier attendu : \texttt{assets/img/courbes\_simulation\_qos.png}}
+        };
+    \end{tikzpicture}
+    \caption{Résultats de simulation comparative (file FIFO sans QoS vs modèle DiffServ retenu) en montée en charge.}
+    \label{fig:courbes_python}
+\end{figure}
+
+Le tableau~\ref{tab:comparatif_sla} synthétise le contraste entre un fonctionnement sans QoS (FIFO / \textit{Tail Drop}, où la surcharge de 168\,\% entraîne environ 40\,\% de perte indistincte et un délai de file supérieur à 150~ms) et l'application de notre politique DiffServ :
+
+\begin{table}[htbp]
+    \centering
+    \scriptsize
+    \renewcommand{\arraystretch}{1.12}
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabularx}{\textwidth}{L{2.5cm} R{1.15cm} R{1.2cm} C{2.35cm} C{2.55cm} Y}
+        \toprule
+        \rowcolor{uttRowLight}
+        \textbf{Classe (DSCP)} & \textbf{Dem. (Mb/s)} & \textbf{Servi QoS} & \textbf{Sans QoS (FIFO)} & \textbf{Avec DiffServ (CE)} & \textbf{Verdict SLA} \\
+        \midrule
+        Vital (\texttt{CS5}) & 8,0 & 8,0 & Perte $\approx 40\,\%$, $>150$~ms & 0\,\% perte, $<5$~ms, gig. $<2$~ms & \textcolor{uttAccentTeal}{\textbf{Respecté}} \\
+        Voix (\texttt{EF}) & 5,0 & 5,0 & Perte $\approx 40\,\%$, $>150$~ms & 0\,\% perte, $<10$~ms, gig. $<3$~ms & \textcolor{uttAccentTeal}{\textbf{Respecté}} \\
+        Vidéo (\texttt{AF41}) & 25,0 & 25,0 & Perte $\approx 40\,\%$, gel image & 0\,\% perte, $<25$~ms & \textcolor{uttAccentTeal}{\textbf{Respecté}} \\
+        Transac. (\texttt{AF31}) & 85,0 & 72,1 & Perte $\approx 40\,\%$, VDI figé & WRED doux, $<50$~ms & \textcolor{uttAccentTeal}{\textbf{Respecté}} \\
+        Volum. (\texttt{AF21}) & 45,0 & 43,3 & Perte $\approx 40\,\%$ & Débit 96\,\%, TCP régulé & \textcolor{uttAccentTeal}{\textbf{Respecté}} \\
+        Standard (\texttt{DF}) & 45,0 & 34,6 & Perte $\approx 40\,\%$ & Débit 77\,\%, délai modéré & \textcolor{uttAccentTeal}{\textbf{Acceptable}} \\
+        Moindre eff. (\texttt{CS1}) & 120,0 & 10,0 & Consomme $\approx 72$~Mb/s & Bridé 10~Mb/s (92\,\% rejeté) & \textbf{Contenu (voulu)} \\
+        Contrôle (\texttt{CS6}) & 2,0 & 2,0 & Risque perte OSPF & 0\,\% perte, routage stable & \textcolor{uttAccentTeal}{\textbf{Respecté}} \\
+        \midrule
+        \textbf{Total} & \textbf{335,0} & \textbf{200,0} & \textbf{Effondrement global} & \textbf{100\,\% des soins protégés} & \\
+        \bottomrule
+    \end{tabularx}
+    \caption{Comparaison analytique FIFO vs DiffServ sur \texttt{CE-COMTE-HENRI} (lien WAN 200~Mb/s, pic à 12h00, charge 168\,\%).}
+    \label{tab:comparatif_sla}
+\end{table}

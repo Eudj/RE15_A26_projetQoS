@@ -1,0 +1,17 @@
+\chapter*{Introduction}
+\markleft{Introduction}
+\addcontentsline{toc}{chapter}{Introduction}
+
+L'informatisation croissante des établissements de santé a transformé le réseau IP hospitalier en une infrastructure critique sur laquelle convergent dispositifs biomédicaux temps réel, téléphonie clinique, Dossier Patient Informatisé (DPI), imagerie médicale haute résolution (PACS/DICOM), télé-expertise et usages grand public. Dans un tel contexte, un réseau fonctionnant en \textit{Best Effort} — où chaque paquet est traité sans distinction de criticité — expose directement l'établissement à un risque clinique majeur dès qu'un lien approche de la saturation.
+
+Ce projet, mené dans le cadre de l'UE \textbf{RE15 (Réseaux à Qualité de Service)}, porte sur l'élaboration d'un plan QoS pour le \textbf{Centre Hospitalier de Troyes}. Premier établissement public de santé de l'Aube, il regroupe un site principal (\textbf{Hôpital Simone Veil}, 530~lits), deux sites annexes (\textbf{Résidence Comte Henri}, 152~lits, et \textbf{EHPAD Le Domaine de Nazareth}, 293~lits) ainsi qu'un \textbf{site de secours (PRA)}, pour un total officiel de 975~lits et 2\,501~agents~\cite{fhf_troyes}.
+
+La problématique centrale n'est pas celle d'un déficit global de capacité : les flux biomédicaux vitaux ne représentent que \textbf{1,5\,\%} du volume de pointe diurne, contre plus d'un tiers pour le seul Wi-Fi invités non bridé. Sans arbitrage, un pic à 12h00 ou 20h00 ou une mise à jour sur un lien WAN de 200~Mb/s suffit à dégrader la surveillance des patients, alors qu'un surdimensionnement aveugle des liaisons serait financièrement insoutenable. Notre objectif est donc de \textit{concevoir une architecture QoS de bout en bout, industrialisable et économiquement maîtrisée, garantissant les SLA des flux médicaux critiques sur l'ensemble des sites du CH~de~Troyes, y compris sous congestion sévère}.
+
+Le rapport s'articule en quatre chapitres :
+\begin{itemize}
+    \item le \textbf{chapitre~1} décrit l'environnement multi-sites, l'inventaire chiffré des flux (en distinguant sources officielles et hypothèses), les exigences SLA et les zones de congestion ;
+    \item le \textbf{chapitre~2} justifie le modèle \textbf{DiffServ + MPLS}, définit les \textbf{8~classes de service} inspirées de la RFC~4594 et détaille l'ingénierie des files de bout en bout ;
+    \item le \textbf{chapitre~3} présente la maquette \textbf{Cisco Packet Tracer~9.2.0} (34~équipements), la configuration Cisco IOS-XE de production et l'étude chiffrée d'un pic saturant à 12h00 ;
+    \item le \textbf{chapitre~4} dresse le bilan de la gestion de projet (organisation, outils, Gantt prévu contre réel), des difficultés rencontrées et des compétences acquises.
+\end{itemize}

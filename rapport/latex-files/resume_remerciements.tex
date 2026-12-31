@@ -1,0 +1,10 @@
+\begin{callout}{Résumé}
+\footnotesize
+Ce rapport présente la conception, la modélisation et la mise en œuvre d'un plan de Qualité de Service (QoS) de bout en bout pour le \textbf{Centre Hospitalier de Troyes} (Hôpital Simone Veil, Résidence Comte Henri, EHPAD Le Domaine de Nazareth et site PRA), dans le cadre de l'UE \textbf{RE15} à l'UTT. À partir des données officielles FHF (975~lits, 2\,501~agents), l'inventaire estime le trafic de pointe diurne à \textbf{4,5~Gb/s} (hors sauvegarde nocturne de 500~Mb/s), dont seulement \textbf{1,5\,\%} (65~Mb/s) pour les flux biomédicaux vitaux. Le modèle retenu combine \textbf{DiffServ} et \textbf{MPLS} autour de \textbf{8~classes de service} inspirées de la RFC~4594 (mappées sur les 8~valeurs MPLS~EXP), avec double file LLQ (20\,\% $\le$ 33\,\% Cisco SRND), CBWFQ, WRED et bridage strict du trafic \texttt{CS1}. Une maquette Cisco Packet Tracer~9.2.0 (34~équipements), une configuration IOS-XE de production et une étude chiffrée de saturation à 12h00 valident le maintien des SLA critiques.
+
+\smallskip
+\noindent\textbf{Mots-clés :} Qualité de Service (QoS), DiffServ, MPLS, RFC~4594, LLQ, CBWFQ, WRED, réseau hospitalier, Cisco Packet Tracer.
+\end{callout}
+
+\vspace{0.6em}
+\noindent\textbf{\color{bleuRoiUTT}Remerciements.} {\footnotesize Nous remercions chaleureusement l'équipe pédagogique de l'UE \textbf{RE15} à l'UTT pour ses retours constructifs lors des jalons intermédiaires, qui nous ont guidés dans le raffinement de notre méthodologie de dimensionnement, la traçabilité des sources et l'ancrage concret de notre architecture QoS dans les réalités d'un hôpital multi-sites.}

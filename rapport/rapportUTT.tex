@@ -1,0 +1,132 @@
+% !TeX root = ./rapportUTT.tex
+% !BIB TS-program = biber
+
+\documentclass{rUTT}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Packages complémentaires pour tableaux, schémas TikZ et code
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{colortbl}
+\usepackage{makecell}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+% Style listings adapté aux configurations Cisco IOS / IOS-XE
+\lstdefinestyle{ciscoios}{
+  style=codestyle,
+  title={},
+  basicstyle=\ttfamily\scriptsize,
+  numbers=left,
+  numbersep=1.2em,
+  xleftmargin=0.6cm,
+  frame=tlrb,
+  morecomment=[l]{!},
+  morekeywords={class-map,policy-map,class,match,set,priority,level,percent,bandwidth,
+                random-detect,dscp-based,dscp,police,cir,bc,conform-action,exceed-action,
+                shape,average,service-policy,interface,ip,access-list,extended,permit,
+                router,ospf,network,encapsulation,dot1Q,mpls,experimental,imposition}
+}
+
+% Couleurs légères pour les tableaux et encadrés
+\definecolor{uttRowLight}{RGB}{240,245,252}
+\definecolor{uttBoxBg}{RGB}{247,249,252}
+\definecolor{uttAccentOrange}{RGB}{214,88,36}
+\definecolor{uttAccentTeal}{RGB}{0,112,120}
+
+% Ajustement léger de l'espacement des titres pour calibrer le rapport (10--15 pages)
+\titlespacing{\chapter}{0em}{-0.6em}{0.8em}
+\titlespacing{\section}{0em}{0.8em}{0.35em}
+\titlespacing{\subsection}{0em}{0.55em}{0.25em}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Métadonnées ScribUTT (Mode Rapport de Projet)
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\RPeda{Équipe pédagogique RE15}
+\Entreprise{Centre Hospitalier de Troyes}
+\Lieu{101 Avenue Anatole France, 10000 Troyes}
+\REntre{Direction des Systèmes d'Information}
+
+\Kone{Réseaux informatiques}
+\Ktwo{Qualité de Service (QoS)}
+\Kthree{DiffServ et MPLS}
+\Kfourth{Réseau hospitalier critique}
+
+\Semestre{Automne 2026}
+\UE{RE15}
+
+\title{Projet RE15 — Réseaux à Qualité de Service}
+
+\newcommand{\titletext}{%
+    Plan de Qualité de Service (QoS)\\[0.35em]
+    du Centre Hospitalier de Troyes\\[0.6em]
+    {\Large\normalfont\textcolor{bleuCielUTT}{Architecture DiffServ/MPLS multi-sites, maquette Cisco Packet Tracer\\et étude de congestion en heure de pointe}}%
+}
+
+\date{12 janvier 2027}
+
+\author{Tom \textsc{Devillers}, Eugène \textsc{Lacouture}, André \textsc{Tudosie}}
+
+\hypersetup{
+    pdfauthor = {Tom Devillers, Eugene Lacouture, Andre Tudosie},
+    pdftitle = {Plan de Qualite de Service (QoS) du Centre Hospitalier de Troyes - RE15},
+    pdfkeywords = {QoS, DiffServ, MPLS, RFC 4594, LLQ, CBWFQ, WRED, Centre Hospitalier de Troyes, RE15}
+}
+
+\begin{document}
+
+    % 1. Page de garde officielle ScribUTT (modèle rapport de projet)
+    \frontpagereports
+
+    \pagestyle{UTT}
+    \justifying
+
+    % 2. Table des matières + Résumé & Remerciements (non numéroté, calibré sur 1 page)
+    \pagenumbering{gobble}
+    {
+        \setcounter{tocdepth}{2}
+        \renewcommand{\contentsname}{Table des matières}
+        \setlength{\cftbeforechapskip}{0.35em}
+        \setlength{\cftbeforesecskip}{0.1em}
+        \tableofcontents
+    }
+
+    \vspace{1.0em}
+    \import{latex-files/}{resume_remerciements.tex}
+
+    \clearpage
+
+    % 4. Corps du rapport (numérotation arabe à partir de l'Introduction)
+    \pagenumbering{arabic}
+
+    \import{latex-files/}{introduction.tex}
+    \clearpage
+
+    \import{latex-files/}{chap1_contexte_flux.tex}
+    \import{latex-files/}{chap2_modele_qos.tex}
+    \import{latex-files/}{chap3_maquette_etude_cas.tex}
+    \import{latex-files/}{chap4_gestion_projet.tex}
+
+    \clearpage
+    \import{latex-files/}{conclusion.tex}
+    \label{LastPage}
+
+    \clearpage
+
+    % 5. Bibliographie
+    {
+        \phantomsection
+        \markboth{BIBLIOGRAPHIE}{}
+        \raggedright
+        \sloppy
+        \renewcommand*{\bibfont}{\footnotesize}
+        \setlength{\bibitemsep}{0.2em}
+        \printbibliography[title={Bibliographie},heading=bibintoc]
+    }
+
+\end{document}

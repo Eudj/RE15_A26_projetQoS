@@ -1,0 +1,76 @@
+\chapter{Gestion de projet, difficultés et retour d'expérience}
+
+\section{Organisation de l'équipe et outils collaboratifs}
+
+Pour mener à bien l'étude sur l'ensemble du semestre d'Automne~2026 (d'octobre à janvier), le trinôme s'est structuré dès le premier jalon autour de périmètres techniques complémentaires, tout en conservant une relecture croisée systématique avant chaque livraison :
+
+\begin{itemize}
+    \item \textbf{Tom \textsc{Devillers}} : analyse technique, inventaire et dimensionnement quantitatif des flux hospitaliers, modélisation de la QoS, rédaction du rapport final et présentation orale ;
+    \item \textbf{André \textsc{Tudosie}} : gestion de projet, suivi du diagramme de Gantt et coordination des livrables, définition des classes de service et des modèles de priorisation, rédaction et présentation ;
+    \item \textbf{Eugène \textsc{Lacouture}} : conception de l'architecture réseau multi-sites, étude de l'environnement (topologie LAN/WAN), réalisation de la maquette et mise en contexte de simulation, rédaction et présentation.
+\end{itemize}
+
+Côté outillage, l'équipe a combiné des outils collaboratifs éprouvés et des pratiques d'ingénierie reproductibles : \textbf{Discord} pour les points hebdomadaires synchrones et le suivi continu, \textbf{Google Drive / Slides / Sheets} pour les tableurs de dimensionnement et les supports de soutenance, \textbf{\LaTeX{} (template officiel UTT ScribUTT)} pour la rédaction structurée du rapport, ainsi que \textbf{Git}, \textbf{Python} (\texttt{build\_pkt.py}) et \textbf{Cisco Packet Tracer~9.2.0} afin de versionner la topologie et les configurations IOS sans risque de corruption manuelle.
+
+\section{Suivi du planning : prévisionnel contre réel}
+
+Le projet a été rythmé par quatre échéances imposées : Jalon~1 (15~octobre), Jalon~2 (3~décembre), Jalon~3 (7~janvier) et dépôt du rapport final (12~janvier). La figure~\ref{fig:gantt_projet} compare le déroulement prévisionnel établi au Jalon~1 avec l'avancement réel constaté tout au long du semestre.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[xscale=0.72, yscale=0.52, font=\scriptsize]
+        % Axes temporels (semaines S1 = 13/10 à S14 = 12/01)
+        \draw[grisUTT!40, very thin] (0,0) grid (14,9.5);
+        \foreach \x/\lbl in {0/{13/10}, 2/{27/10}, 4/{10/11}, 6/{24/11}, 8/{08/12}, 10/{22/12}, 12/{05/01}, 14/{12/01}} {
+            \node[above, font=\tiny\bfseries, color=bleuRoiUTT] at (\x, 9.6) {\lbl};
+        }
+        % Lignes jalons
+        \foreach \jx/\jlbl in {0.4/J1, 7.2/J2, 12.4/J3, 13.8/Rapp.} {
+            \draw[uttAccentOrange, dashed, thick] (\jx, 0) -- (\jx, 9.5);
+            \node[below, font=\tiny\bfseries, color=uttAccentOrange] at (\jx, -0.05) {\jlbl};
+        }
+
+        % Tâches : (y, nom, prev_d, prev_f, reel_d, reel_f, note)
+        \newcommand{\ganttrow}[7]{
+            \node[left, align=right, font=\scriptsize] at (-0.15, #1) {#2};
+            \fill[grisUTT!45] (#3, #1+0.05) rectangle (#4, #1+0.36);
+            \fill[uttAccentTeal] (#5, #1-0.30) rectangle (#6, #1+0.01);
+            \node[right, font=\tiny, color=bleuRoiUTT] at (#6+0.08, #1-0.14) {#7};
+        }
+
+        \ganttrow{8.8}{Cadrage \& support J1}{0.0}{0.5}{0.0}{0.5}{tenu}
+        \ganttrow{7.7}{Analyse retours J1}{0.5}{1.5}{0.5}{1.5}{tenu}
+        \ganttrow{6.6}{Inventaire flux \& volumes}{1.5}{4.2}{1.5}{6.2}{\textcolor{uttAccentOrange}{retard (+2 sem.)}}
+        \ganttrow{5.5}{Classes \& priorités QoS}{4.0}{5.8}{4.0}{5.8}{tenu}
+        \ganttrow{4.4}{Pistes modèle QoS}{5.8}{6.8}{5.8}{7.1}{\textcolor{uttAccentOrange}{léger retard}}
+        \ganttrow{3.3}{Bilan orga \& support J2}{6.6}{7.2}{6.6}{7.2}{tenu}
+        \ganttrow{2.2}{Modèle final \& maquette PT}{7.3}{10.5}{7.3}{10.8}{rattrapé}
+        \ganttrow{1.1}{Simulation \& support J3}{10.2}{12.4}{10.4}{12.4}{tenu}
+        \ganttrow{0.3}{Rapport final \LaTeX}{9.5}{13.8}{10.0}{13.8}{tenu}
+
+        % Légende
+        \fill[grisUTT!45] (0,-1.1) rectangle (0.8,-0.8);
+        \node[right, font=\tiny] at (0.9,-0.95) {Prévisionnel};
+        \fill[uttAccentTeal] (3.4,-1.1) rectangle (4.2,-0.8);
+        \node[right, font=\tiny] at (4.3,-0.95) {Réel};
+        \draw[uttAccentOrange, dashed, thick] (6.2,-0.95) -- (7.0,-0.95);
+        \node[right, font=\tiny] at (7.1,-0.95) {Jalons Moodle / soutenances};
+    \end{tikzpicture}
+    \caption{Suivi comparatif du planning (prévisionnel vs réel) sur l'ensemble du projet RE15.}
+    \label{fig:gantt_projet}
+\end{figure}
+
+Le principal écart de planning est intervenu entre fin octobre et mi-novembre sur la tâche d'\textbf{identification et chiffrage des flux} (+2~semaines par rapport au prévisionnel). Loin d'être un blocage organisationnel, ce décalage résulte d'une prise en compte exigeante des remarques du Jalon~1 : plutôt que d'utiliser des ordres de grandeur génériques, nous avons croisé les effectifs officiels FHF~2023--2024~\cite{fhf_troyes} avec la littérature biomédicale~\cite{arney2012} et les guides constructeurs~\cite{cisco_voip,cisco_draeger,ms_teams,citrix_hdx}. Grâce à la parallélisation des tâches (définition des classes en parallèle du raffinement des volumes), ce retard a été absorbé sans compromettre le dépôt du Jalon~2, puis la génération automatisée de la maquette Packet Tracer via Python a permis de tenir les jalons~3 et final dans les délais.
+
+\section{Analyse critique : difficultés rencontrées et compétences acquises}
+
+\paragraph{Difficultés techniques et méthodologiques.}
+Trois défis majeurs ont jalonné le projet :
+\begin{enumerate}
+    \item \textbf{Fiabilisation des débits biomédicaux} : les éditeurs d'équipements médicaux publient rarement des fiches réseau uniformisées, et les chiffres issus de la littérature académique (comme les 1,6~Mb/s «~pire cas~» d'une pompe à perfusion chez Arney \textit{et al.}~\cite{arney2012}) diffèrent sensiblement des débits nominaux de télémétrie. Nous avons résolu cette difficulté en adoptant une \textbf{traçabilité stricte} séparant dans chaque tableau les valeurs sourcées des hypothèses explicitement assumées par le groupe.
+    \item \textbf{Équilibre entre exhaustivité et simplicité des classes} : réduire la diversité d'une vingtaine d'applications hospitalières à \textbf{8~classes} tout en respectant le plafond LLQ de 33\,\%~\cite{cisco_srnd} et le mapping bijectif sur les 3~bits MPLS~EXP~\cite{rfc3270} a nécessité plusieurs itérations de calibrage des parts WAN.
+    \item \textbf{Limitations fonctionnelles du simulateur} : l'impossibilité de saturer réellement un lien ou d'activer WRED/MPLS dans Cisco Packet Tracer a exigé la mise en place d'une approche hybride combinant maquette Packet Tracer (validation routage + marquage DSCP), fichier IOS-XE de production complet et modélisation analytique/Python sous charge.
+\end{enumerate}
+
+\paragraph{Compétences acquises.}
+Sur le plan technique, ce projet nous a permis de maîtriser la conception complète d'un plan QoS de bout en bout (DiffServ, RFC~4594, MPLS~EXP, WMM, HQoS, LLQ multi-niveaux, CBWFQ, WRED et policing), la traduction opérationnelle en syntaxe Cisco MQC/IOS-XE ainsi que l'automatisation de topologies Packet Tracer par script Python. Sur le plan méthodologique, nous avons renforcé notre rigueur documentaire (sourçage normatif, esprit critique face aux hypothèses de dimensionnement) et notre capacité à piloter un projet d'ingénierie collectif face aux aléas calendaires.

@@ -1,0 +1,162 @@
+\chapter{Contexte, environnement réseau et analyse des flux}
+
+\section{Présentation de l'établissement et architecture multi-sites}
+
+Le \textbf{Centre Hospitalier de Troyes} constitue l'établissement support du Groupement Hospitalier de Territoire de l'Aube et du Sézannais. Afin de fonder le dimensionnement réseau sur des données publiques vérifiables et ventilées par discipline, nous retenons les effectifs et capacités publiés par la Fédération Hospitalière de France (FHF) pour l'exercice 2023--2024~\cite{fhf_troyes}. L'établissement regroupe trois sites de soins complémentaires, auxquels s'ajoute un site distant de Plan de Reprise d'Activité (PRA) dédié à l'externalisation des sauvegardes :
+
+\begin{table}[htbp]
+    \centering
+    \footnotesize
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabularx}{\textwidth}{L{4.2cm} Y R{1.6cm} L{3.6cm}}
+        \toprule
+        \rowcolor{uttRowLight}
+        \textbf{Site} & \textbf{Activités principales (FHF 2023--2024)} & \textbf{Lits} & \textbf{Interconnexion WAN*} \\
+        \midrule
+        Hôpital Simone Veil (Troyes) & Médecine (396), Chirurgie (80), Gynéco-obst. (44), SSR (10) — \textit{520 lits MCO}, $\approx 130\,000\text{ m}^2$ & 530 & MPLS 1~Gb/s + Internet 1~Gb/s \\
+        Résidence Comte Henri (Troyes) & Médecine (12), Moyen séjour / SSR (70), Long séjour / USLD (70) & 152 & MPLS 200~Mb/s \\
+        EHPAD Le Domaine de Nazareth & Hébergement (Pont-Sainte-Marie) & 293 & MPLS 200~Mb/s \\
+        Site de secours / PRA & Réplication et sauvegardes nocturnes inter-sites & --- & MPLS 1~Gb/s \\
+        \midrule
+        \textbf{Total établissement} & \textbf{2\,501 agents} (276 médicaux, 2\,225 non médicaux dont 1\,517 soignants) & \textbf{975} & \textbf{Cœur LAN 2$\times$10~Gb/s} \\
+        \bottomrule
+    \end{tabularx}
+    \caption{Capacités hospitalières officielles~\cite{fhf_troyes} et liens d'interconnexion retenus (*hypothèses de dimensionnement du groupe).}
+    \label{tab:sites_cht}
+\end{table}
+
+L'architecture cible repose sur un campus hiérarchique trois tiers sur le site principal de l'Hôpital Simone Veil : un \textbf{cœur de réseau couche~3 redondé à 2$\times$10~Gb/s} interconnecte le datacenter local (hébergeant le DPI, le serveur PACS/DICOM, la ferme VDI Citrix, la téléphonie ToIP/CME et les serveurs de télémétrie biomédicale), les commutateurs de distribution des bâtiments A, B et C (liens montants 1 à 10~Gb/s) et la couche d'accès filaire et Wi-Fi. Conformément aux recommandations de la Politique Générale de Sécurité des Systèmes d'Information de Santé (PGSSI-S)~\cite{anssi_pgssis}, l'accès est strictement cloisonné par \textbf{VLAN dédiés par profil} (biomédical/IoT, ToIP, télémédecine, soignants, PACS/vidéosurveillance, administratif et Wi-Fi invités).
+
+Les sites annexes (Comte Henri et Nazareth) ainsi que le PRA sont raccordés au site principal via un \textbf{VPN MPLS opérateur} assurant l'accès centralisé aux applications du datacenter, tandis que l'accès Internet mutualisé de \textbf{1~Gb/s} transite par un pare-feu et une DMZ situés à Simone Veil (figure~\ref{fig:archi_multisite}).
+
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[
+        node distance=0.7cm and 1.1cm,
+        box/.style={rectangle, draw=bleuRoiUTT, thick, rounded corners=3pt, fill=uttBoxBg, align=center, font=\scriptsize, inner sep=4pt, minimum height=0.9cm},
+        core/.style={rectangle, draw=bleuRoiUTT, very thick, rounded corners=3pt, fill=bleuRoiUTT!12, align=center, font=\scriptsize\bfseries, inner sep=5pt},
+        cloudbox/.style={ellipse, draw=uttAccentTeal, very thick, fill=uttAccentTeal!10, align=center, font=\scriptsize\bfseries, inner sep=4pt, minimum width=2.4cm, minimum height=1.1cm},
+        site/.style={rectangle, draw=uttAccentTeal, thick, rounded corners=3pt, fill=uttAccentTeal!6, align=center, font=\scriptsize, inner sep=4pt, minimum width=3.1cm},
+        link/.style={{Stealth[length=2mm]}-{Stealth[length=2mm]}, thick, bleuRoiUTT},
+        lbl/.style={font=\tiny\bfseries, fill=white, inner sep=1pt}
+    ]
+        % Colonne 1 : Site principal Simone Veil
+        \node[box, minimum width=2.8cm] (dc) {\textbf{Datacenter SV}\\DPI $\cdot$ PACS $\cdot$ VDI\\ToIP $\cdot$ Télémétrie};
+        \node[core, below=0.7cm of dc, minimum width=2.8cm] (core) {Cœur L3 redondé\\2 $\times$ 10~Gb/s};
+        \node[box, below=0.7cm of core, minimum width=2.95cm] (acc) {\textbf{Distribution \& Accès + Wi-Fi}\\7 VLANs par profil\\(Bâtiments A, B, C)};
+
+        % Colonne 2 : Sorties externes (WAN MPLS + Pare-feu Internet)
+        \node[cloudbox, right=1.55cm of core] (mpls) {WAN MPLS\\Opérateur\\(PE-1 $\leftrightarrow$ PE-2)};
+        \node[box, above=0.75cm of mpls, minimum width=2.4cm, draw=uttAccentOrange, fill=uttAccentOrange!8] (fw) {\textbf{Pare-feu / DMZ}\\Internet 1~Gb/s};
+
+        % Colonne 3 : Sites annexes & PRA
+        \node[site, right=1.65cm of mpls, yshift=1.35cm] (ch) {\textbf{Résidence Comte Henri}\\152 lits (SSR, USLD)};
+        \node[site, right=1.65cm of mpls, yshift=0cm] (naz) {\textbf{EHPAD de Nazareth}\\293 lits (Pont-Ste-Marie)};
+        \node[site, right=1.65cm of mpls, yshift=-1.35cm, draw=grisUTT, fill=grisUTT!10] (pra) {\textbf{Site de secours / PRA}\\Sauvegarde nocturne};
+
+        % Cadre Simone Veil (sans chevaucher MPLS)
+        \begin{scope}[on background layer]
+            \node[draw=bleuCielUTT, dashed, thick, rounded corners=5pt, fit=(dc)(core)(acc), inner sep=6pt, label={[font=\scriptsize\bfseries\color{bleuRoiUTT}]above:Hôpital Simone Veil (530 lits $\cdot$ $\approx$ 2\,500 agents)}] {};
+        \end{scope}
+
+        % Liens
+        \draw[link] (dc) -- node[lbl, left=2pt] {10~Gb/s} (core);
+        \draw[link] (core) -- node[lbl, left=2pt] {1--10~Gb/s} (acc);
+        \draw[link, uttAccentOrange] (core.north east) |- node[lbl, pos=0.75, above=1pt] {1~Gb/s} (fw.west);
+        \draw[link, uttAccentTeal] (core) -- node[lbl, above=2pt] {1~Gb/s} (mpls);
+        \draw[link, uttAccentTeal] (mpls.east) -- node[lbl, above, sloped] {200~Mb/s} (ch.west);
+        \draw[link, uttAccentTeal] (mpls.east) -- node[lbl, above] {200~Mb/s} (naz.west);
+        \draw[link, grisUTT] (mpls.east) -- node[lbl, below, sloped] {1~Gb/s} (pra.west);
+    \end{tikzpicture}
+    \caption{Architecture logique multi-sites retenue pour le Centre Hospitalier de Troyes.}
+    \label{fig:archi_multisite}
+\end{figure}
+
+\section{Profils utilisateurs et inventaire quantitatif des flux}
+
+L'analyse fonctionnelle distingue trois grands profils d'utilisateurs aux besoins antagonistes :
+\begin{enumerate}
+    \item \textbf{Profil médical et soignant} (276~praticiens et sages-femmes, 1\,517~soignants, 151~médico-techniques) : accès temps réel aux dispositifs biomédicaux, à la téléphonie clinique (ToIP/DECT), au DPI, aux postes virtualisés (VDI Citrix), à l'imagerie PACS/DICOM et à la télé-expertise chirurgicale ;
+    \item \textbf{Profil extra-médical} (329~administratifs, 207~techniciens, 17~socio-éducatifs) : messagerie, intranet, progiciels de gestion, Gestion Technique du Bâtiment (GTB), géolocalisation temps réel (RTLS), vidéosurveillance et sauvegardes PRA ;
+    \item \textbf{Profil externe} (patients hospitalisés, résidents et visiteurs) : navigation web, messagerie personnelle et streaming vidéo (YouTube, Netflix) sur le réseau Wi-Fi invités, avec des pics prononcés à \textbf{12h00 et 20h00}.
+\end{enumerate}
+
+Pour quantifier le trafic agrégé en heure de pointe, nous appliquons la formule :
+\[
+\text{Volume}_{\text{flux}} = N_{\text{équipements/sessions}} \times \tau_{\text{simultanéité}} \times D_{\text{unitaire}}
+\]
+Par souci de transparence méthodologique, le tableau~\ref{tab:inventaire_flux} sépare systématiquement les \textbf{débits unitaires sourcés} dans la littérature scientifique ou constructeur~\cite{arney2012,cisco_voip,cisco_draeger,ms_teams,citrix_hdx,netflix_bw,fortinet_cam} des \textbf{hypothèses de modélisation du groupe} (taux d'équipement par lit, taux de simultanéité, débits nominaux des pompes à perfusion, du DPI et de l'appel malade). On notera en particulier le cas des pompes à perfusion : Arney \textit{et al.}~\cite{arney2012} rapportent un scénario «~pire cas~» à 1,6~Mb/s, tandis que nous retenons un débit télémétrique nominal de 20~kb/s par pompe pour l'estimation courante.
+
+\begin{table}[htbp]
+    \centering
+    \scriptsize
+    \renewcommand{\arraystretch}{1.08}
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabularx}{\textwidth}{L{3.55cm} L{2.95cm} R{0.85cm} R{1.45cm} R{1.45cm} Y}
+        \toprule
+        \rowcolor{uttRowLight}
+        \textbf{Flux (classe cible)} & \textbf{Base de calcul (hyp. groupe)} & \textbf{Sim.} & \textbf{Débit unit.} & \textbf{Volume} & \textbf{Origine débit unit.} \\
+        \midrule
+        Scopes / moniteurs (\texttt{CS5}) & 156 (30\,\% des 520 lits MCO) & 100\,\% & 100~kb/s & 15,6~Mb/s & Cisco Dräger~\cite{cisco_draeger} \\
+        Oxymètres SpO\textsubscript{2} (\texttt{CS5}) & 130 (25\,\% des lits MCO) & 100\,\% & 15,6~kb/s & 2,0~Mb/s & Arney \textit{et al.}~\cite{arney2012} \\
+        Pompes à perfusion (\texttt{CS5}) & 208 (40\,\% des lits MCO) & 100\,\% & 20~kb/s & 4,2~Mb/s & Hypothèse groupe\textsuperscript{\dag} \\
+        Stations d'anesthésie (\texttt{CS5}) & 15 salles de bloc actives & 100\,\% & 2,5~Mb/s & 37,6~Mb/s & Arney \textit{et al.}~\cite{arney2012} \\
+        Télémétrie ambulatoire (\texttt{CS5}) & 59 (15\,\% des 396 lits méd.) & 100\,\% & 64~kb/s & 3,8~Mb/s & Arney \textit{et al.}~\cite{arney2012} \\
+        Appel malade / PTI (\texttt{CS5}) & 975 (1 par lit, 3 sites) & 5\,\% & 32~kb/s & 1,6~Mb/s & Hypothèse groupe \\
+        \rowcolor{uttRowLight}
+        \multicolumn{4}{l}{\textbf{Sous-total Vital (\texttt{CS5}) — $\approx$ 1,5\,\% du trafic de pointe}} & \textbf{64,8~Mb/s} & \\
+        ToIP / DECT G.711 (\texttt{EF}) & 1\,500 postes téléphoniques & 10\,\% & 87,2~kb/s & \textbf{13,1~Mb/s} & Cisco VoIP~\cite{cisco_voip} \\
+        Télé-expertise clinique (\texttt{AF41}) & 2 sessions HD chirurgicales & 100\,\% & 25~Mb/s & 50,0~Mb/s & Hypothèse groupe \\
+        Visio Teams 1080p (\texttt{AF41}) & 40 postes / salles & 50\,\% & 4~Mb/s & 80,0~Mb/s & Microsoft Learn~\cite{ms_teams} \\
+        DPI — Dossier patient (\texttt{AF31}) & 1\,000 (0,4 sess./agent) & 50\,\% & 100~kb/s & 50,0~Mb/s & Hypothèse groupe \\
+        Postes VDI Citrix (\texttt{AF31}) & 531 (0,35 poste/soignant) & 50\,\% & 2~Mb/s & 531,0~Mb/s & Citrix HDX~\cite{citrix_hdx} \\
+        Planif. chirurgicale (\texttt{AF31}) & 15 postes de bloc & 100\,\% & 260~kb/s & 3,9~Mb/s & Arney \textit{et al.}~\cite{arney2012} \\
+        GTB + RTLS (\texttt{AF31}) & 500 pts + 1\,000 balises & 100\,\% & 0,4 / 15~kb/s & 15,2~Mb/s & Hypothèse groupe \\
+        PACS / DICOM réc. (\texttt{AF21}) & 25 consoles diagnostic & 20\,\% & 260~Mb/s & 1\,300~Mb/s & Arney \textit{et al.}~\cite{arney2012} \\
+        Vidéosurveillance 1080p (\texttt{AF21}) & 120 caméras IP & 100\,\% & 5~Mb/s & 600,0~Mb/s & Fortinet~\cite{fortinet_cam} \\
+        Mail, intranet, bureau. (\texttt{DF}) & 2\,501 agents & 20\,\% & 500~kb/s & \textbf{250,0~Mb/s} & Hypothèse groupe \\
+        Wi-Fi invités non bridé (\texttt{CS1}) & 1\,000 terminaux & 30\,\% & 5~Mb/s & \textbf{1\,500~Mb/s} & Netflix 1080p~\cite{netflix_bw} \\
+        \midrule
+        \textbf{Total en pointe diurne} & \multicolumn{3}{l}{(hors sauvegarde nocturne PRA : 500~Mb/s planifiés la nuit)} & \textbf{$\approx$ 4,5~Gb/s} & \textbf{(4\,458~Mb/s exact)} \\
+        \bottomrule
+    \end{tabularx}
+    \caption{Inventaire quantitatif des flux du CH de Troyes en pointe diurne (\textsuperscript{\dag}Arney \textit{et al.} indique un pire cas à 1,6~Mb/s ; bases effectifs/lits issues de la FHF~\cite{fhf_troyes}).}
+    \label{tab:inventaire_flux}
+\end{table}
+
+L'enseignement majeur de cet inventaire est sans appel : \textbf{les flux vitaux (64,8~Mb/s) et la voix clinique (13,1~Mb/s) totalisent moins de 78~Mb/s, soit à peine 1,7\,\% des 4,5~Gb/s de trafic de pointe}, alors que le seul Wi-Fi invités non maîtrisé peut solliciter 1,5~Gb/s (33\,\%) et l'imagerie/vidéosurveillance 1,9~Gb/s (42\,\%). L'enjeu est donc avant tout un \textbf{problème de priorisation} et non de capacité brute.
+
+\section{Exigences SLA et identification des zones de congestion}
+
+Les objectifs de qualité de service (délai unidirectionnel, gigue et taux de perte) synthétisés dans le tableau~\ref{tab:sla_besoins} s'appuient sur la recommandation \textbf{UIT-T G.114}~\cite{itut_g114} (qui fixe un seuil de 150~ms pour une conversation vocale confortable et 400~ms en limite absolue), la recommandation \textbf{UIT-T G.1010}~\cite{itut_g1010} pour les catégories multimédia interactives, ainsi que sur des cibles cliniques volontairement plus strictes que la borne de 1~seconde évoquée par Arney \textit{et al.}~\cite{arney2012} pour l'intégration biomédicale.
+
+\begin{table}[htbp]
+    \centering
+    \footnotesize
+    \renewcommand{\arraystretch}{1.12}
+    \begin{tabularx}{\textwidth}{L{4.0cm} C{2.0cm} C{1.8cm} C{1.8cm} Y}
+        \toprule
+        \rowcolor{uttRowLight}
+        \textbf{Famille de flux} & \textbf{Délai max} & \textbf{Gigue max} & \textbf{Perte max} & \textbf{Justification clinique / technique} \\
+        \midrule
+        Anesthésie, scopes, télémétrie & $\le 50$--$100$~ms & $\le 10$--$20$~ms & $\le 0,1\,\%$ & Alarme perdue = défaut de surveillance patient \\
+        Appel malade / PTI & $\le 100$~ms & $\le 20$~ms & $\le 0,1\,\%$ & Alerte immédiate de sécurité patient / soignant \\
+        ToIP / DECT IP (G.711) & $\le 150$~ms & $\le 30$~ms & $\le 1\,\%$ & Intelligibilité vocale (UIT-T G.114~\cite{itut_g114}) \\
+        Télé-expertise, visio Teams & $\le 100$--$150$~ms & $\le 20$--$30$~ms & $\le 0,05$--$1\,\%$ & Diagnostic à distance fluide (G.1010~\cite{itut_g1010}) \\
+        DPI, VDI Citrix, GTB/RTLS & $\le 150$~ms & $\le 30$~ms & $\le 0,5\,\%$ & Interactivité au lit du patient sans gel d'écran \\
+        PACS / DICOM, vidéosurv. & $\le 300$~ms & Non critique & Contrôlé (TCP) & Intégrité et débit soutenu prioritaires \\
+        Wi-Fi invités, sauvegardes & Non garanti & Non garanti & Non garanti & Usage de confort ou fenêtre nocturne \\
+        \bottomrule
+    \end{tabularx}
+    \caption{Objectifs SLA retenus par famille de flux (cibles groupe hors voix/multimédia UIT-T~\cite{itut_g114,itut_g1010}).}
+    \label{tab:sla_besoins}
+\end{table}
+
+La confrontation entre ces volumes et la capacité des liens permet de cartographier précisément \textbf{quatre zones aux comportements distincts} :
+\begin{itemize}
+    \item \textbf{Cœur de campus Simone Veil (2$\times$10~Gb/s $\gg$ 4,5~Gb/s)} : aucune congestion durable n'est attendue en régime nominal ; la QoS y sert principalement à préserver l'intégrité du marquage DSCP de bout en bout lors de micro-rafales.
+    \item \textbf{Liens WAN des sites annexes (Comte Henri et Nazareth, 200~Mb/s)} : le trafic métier courant (VDI, DPI, voix, appel malade vers le datacenter) atteint aisément $\approx 125$~Mb/s ; la moindre mise à jour logicielle, consultation PACS ou sauvegarde mal planifiée suffit à saturer le lien.
+    \item \textbf{Accès Internet mutualisé (1~Gb/s)} : la demande potentielle du Wi-Fi invités (1,5~Gb/s non bridé) excède à elle seule la capacité totale du lien, au détriment de la visio Teams et des accès web professionnels.
+    \item \textbf{Accès Wi-Fi et uplinks de distribution} : le médium radio est partagé entre pompes à perfusion, télémétrie sans fil, chariots VDI et smartphones des visiteurs ; l'activation de \textbf{WMM (IEEE 802.11e)} et le cloisonnement SSID/VLAN sont indispensables pour protéger l'accès au spectre radio.
+\end{itemize}
+En conséquence, les politiques actives d'ordonnancement, de régulation et de bridage doivent être concentrées prioritairement sur les \textbf{routeurs de sortie WAN (CE)}, l'\textbf{accès Internet} et l'\textbf{infrastructure Wi-Fi}.
